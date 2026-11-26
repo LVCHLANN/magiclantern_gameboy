@@ -16,6 +16,53 @@ Attributions:
 
 -[coon](https://github.com/coon42): wifi updater
 
+Canon EOS 200D notes (this fork)
+--------------------------------
+
+This fork adds save/load and some 200D-specific controls on top of the original.
+
+### Requirements
+
+- **Camera firmware must be exactly 1.0.1.** Other versions (including 1.1.0) won't work. Downgrade first if you need to.
+- An SD card already made bootable for Magic Lantern, with `autoexec.bin` in its root.
+- Your own `DOOM.WAD` in a `DOOM` folder on the card (`DOOM/DOOM.WAD`). Saves go in `DOOM/SAVEGAME`.
+
+### Building
+
+Tested on macOS (Apple silicon) with Homebrew's `gcc-arm-embedded`. Newer GCC versions need these extra flags:
+
+```
+cd platform/200D.101
+make clean && make CFLAG_USER="-fcommon -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types"
+```
+
+Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
+
+### Controls
+
+| Camera button     | Doom action          |
+|-------------------|----------------------|
+| D-pad             | Move / turn          |
+| SET               | Fire                 |
+| Magnify           | Use (open doors etc.)|
+| Main dial         | Next weapon          |
+| MENU              | Esc (menu)           |
+| Playback          | Enter                |
+| INFO              | Y (confirm prompts)  |
+
+### Starting and quitting
+
+- Doom launches automatically when the camera turns on.
+- To skip Doom and use the camera normally, **tap** Trash repeatedly in the first few seconds. Holding it doesn't work.
+- While playing, **hold Magnify and tap Trash** to quit Doom.
+- In normal camera mode, the same combo restarts the camera straight into Doom.
+
+### Known limitations
+
+- No sound, running, strafing or automap.
+- No pause/resume: Doom uses a fixed memory block that isn't reserved from Canon's firmware, so it has to quit fully when you leave it.
+- If the camera freezes, take out the battery, then the card.
+
 
 Magic Lantern
 =============
