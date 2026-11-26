@@ -1534,6 +1534,7 @@ void G_DoLoadGame (void)
     }
 
     savegame_error = false;
+    P_SaveBufferReset();
 
     if (!P_ReadSaveGameHeader())
     {
@@ -1583,74 +1584,44 @@ G_SaveGame
 }
 
 void G_DoSaveGame (void) 
-{ //turtius: implement save game
-    uart_printf("G_DoSaveGame called! not implemented.\n");
-     #if ORIGCODE
+{
     char *savegame_file;
-    char *temp_savegame_file; 
 
-    temp_savegame_file = strupr (P_TempSaveGameFile());
-    savegame_file = strupr (P_SaveGameFile(savegameslot));
+    gameaction = ga_nothing;
+    savegame_file = P_SaveGameFile(savegameslot);
+    save_stream = FIO_CreateFile(savegame_file);
 
-    // Open the savegame file for writing.  We write to a temporary file
-    // and then rename it at the end if it was successfully written.
-    // This prevents an existing savegame from being overwritten by 
-    // a corrupted one, or if a savegame buffer overrun occurs.
-    // FIO_WriteFile(save_stream,)
-    
-   
-    if (f_open (&save_stream, temp_savegame_file, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
+    if (!save_stream)
     {
-    	I_Error ("open err %s\n", temp_savegame_file);
+        players[consoleplayer].message = "SAVE FAILED";
+        return;
     }
-   
+
     savegame_error = false;
+    P_SaveBufferReset();
 
     P_WriteSaveGameHeader(savedescription);
- 
+
     P_ArchivePlayers (); 
     P_ArchiveWorld (); 
     P_ArchiveThinkers (); 
     P_ArchiveSpecials (); 
-	 
+
     P_WriteSaveGameEOF();
-	 
-    // Enforce the same savegame size limit as in Vanilla Doom, 
-    // except if the vanilla_savegame_limit setting is turned off.
+    P_SaveBufferFlush();
 
-    if (vanilla_savegame_limit && f_tell (&save_stream) > SAVEGAMESIZE)
-    {
-        I_Error ("Savegame buffer overrun");
-    }
-    
-    // Finish up, close the savegame file.
+    FIO_CloseFile(save_stream);
 
-    f_close (&save_stream);
-
-    // Now rename the temporary savegame file to the actual savegame
-    // file, overwriting the old savegame if there was one there.
-
-    if (M_FileExists (savegame_file))
-    {
-    	f_unlink (savegame_file);
-    }
-
-    res = f_rename (temp_savegame_file, savegame_file);
-
-    if (res != FR_OK)
-    {
-    	I_Error ("Savegame not renamed, res = %d", res);
-    }
-    
-    gameaction = ga_nothing;
     M_StringCopy(savedescription, "", sizeof(savedescription));
 
-    players[consoleplayer].message = DEH_String(GGSAVED);
+    if (savegame_error)
+        players[consoleplayer].message = "SAVE FAILED";
+    else
+        players[consoleplayer].message = DEH_String(GGSAVED);
 
     // draw the pattern into the back screen
-    R_FillBackScreen ();	
-     #endif
-} 
+    R_FillBackScreen ();
+}
  
 
 //

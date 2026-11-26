@@ -74,7 +74,7 @@ char *P_SaveGameFile(int slot)
         filename = _AllocateMemory(filename_size);
     }
 
-    DEH_snprintf(basename, 32, SAVEGAMENAME "%d.dsg", slot);
+    DEH_snprintf(basename, 32, "/SAVE%d.DSG", slot);
     M_snprintf(filename, filename_size, "%s%s", savegamedir, basename);
 
     return filename;
@@ -82,37 +82,66 @@ char *P_SaveGameFile(int slot)
 
 // Endian-safe integer read/write functions
 
-static byte saveg_read8(void)
-{
-    byte result;
-    unsigned long count;
-          
-    if (FIO_ReadFile(save_stream,&result,1))
-    {
-        if (!savegame_error)
-        {
-            uart_printf("saveg_read8: Unexpected end of file while "
-                            "reading save game\n");
+// Canon file calls are slow one byte at a time, so buffer them.
 
-            savegame_error = true;
-        }
+#define SAVEBUFSIZE 4096
+
+static byte *savebuf = NULL;
+static int savebuf_pos = 0;
+static int savebuf_len = 0;
+
+// Call after opening save_stream, before reading or writing.
+
+void P_SaveBufferReset(void)
+{
+    if (savebuf == NULL)
+    {
+        savebuf = Z_Malloc(SAVEBUFSIZE, PU_STATIC, NULL);
     }
 
-    return result;
+    savebuf_pos = 0;
+    savebuf_len = 0;
+}
+
+// Write out anything still buffered. Call before closing a written file.
+
+void P_SaveBufferFlush(void)
+{
+    if (savebuf_pos > 0
+     && FIO_WriteFile(save_stream, savebuf, savebuf_pos) != savebuf_pos)
+    {
+        savegame_error = true;
+    }
+
+    savebuf_pos = 0;
+}
+
+static byte saveg_read8(void)
+{
+    if (savebuf_pos >= savebuf_len)
+    {
+        int count = FIO_ReadFile(save_stream, savebuf, SAVEBUFSIZE);
+
+        if (count <= 0)
+        {
+            savegame_error = true;
+            return 0;
+        }
+
+        savebuf_len = count;
+        savebuf_pos = 0;
+    }
+
+    return savebuf[savebuf_pos++];
 }
 
 static void saveg_write8(byte value)
 {
-	unsigned long count;
-     
-	if (FIO_WriteFile(save_stream,&value,1))
-    {
-        if (!savegame_error)
-        {
-            uart_printf("saveg_write8: Error while writing save game\n");
+    savebuf[savebuf_pos++] = value;
 
-            savegame_error = true;
-        }
+    if (savebuf_pos >= SAVEBUFSIZE)
+    {
+        P_SaveBufferFlush();
     }
 }
 

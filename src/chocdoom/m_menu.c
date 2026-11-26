@@ -523,7 +523,7 @@ void M_ReadSaveStrings(void)
 
         if (handle == NULL)
 #else
-          FIO_OpenFile(handle, O_RDONLY | O_SYNC);
+        handle = FIO_OpenFile(name, O_RDONLY | O_SYNC);
         if (!handle)
 #endif
         {
