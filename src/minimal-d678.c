@@ -18,6 +18,10 @@ extern void D_DoomMain(void);
 extern void ml_gui_main_task();
 //event ring buffer
  int inited = 0;
+//set by ml_gui_main_task if Trash is pressed during startup
+volatile int skip_doom = 0;
+//1 once the camera owns the screen and buttons: Doom was skipped or quit
+volatile int doom_off = 0;
 struct
 {
     int a;
@@ -93,6 +97,17 @@ static void DUMP_ASM task_doom()
         msleep(100);
     }
     msleep(1000);
+    //give the user 3 seconds to ask for the normal camera
+    for (int i = 0; i < 30 && !skip_doom; i++)
+    {
+        msleep(100);
+    }
+    if (skip_doom)
+    {
+        doom_off = 1;
+        return;
+    }
+    inited = 1;
     uart_printf("Starting doom!");
     D_DoomMain();
     while (true)
@@ -156,7 +171,6 @@ void boot_post_init_task(void)
     //MEM(0x115d8) = (int)&uart_printf | 1;
     //MEM(0x115e4) =  (int)&uart_printf | 1;
     msleep(1000);
-    inited = 1;
     task_create("DOOM", 0x1f, 0x1000, task_doom, 0);
     #if defined(SSID) && defined(PASS) && defined(IP)
     task_create("Updater",0x10,0x1000,task_update,0);

@@ -62,8 +62,8 @@ boolean screenvisible;
 //buttons mappings for camera
 //Final array size must be a even number which isfollowed by a Unpress keyevent and a Press keyevent
 // Unpress Press Unpress Press Unpress Press..
-int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRESS_UP, BGMT_UNPRESS_DOWN, BGMT_PRESS_DOWN, BGMT_UNPRESS_LEFT, BGMT_PRESS_LEFT, BGMT_UNPRESS_RIGHT, BGMT_PRESS_RIGHT};
-int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW};
+int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRESS_UP, BGMT_UNPRESS_DOWN, BGMT_PRESS_DOWN, BGMT_UNPRESS_LEFT, BGMT_PRESS_LEFT, BGMT_UNPRESS_RIGHT, BGMT_PRESS_RIGHT, BGMT_UNPRESS_ZOOM_IN, BGMT_PRESS_ZOOM_IN};
+int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_USE};
 
 int pushbuttonEvents[] = {BGMT_PLAY, BGMT_MENU, BGMT_INFO};
 int pushbuttonMap[] = {KEY_ENTER, KEY_ESCAPE, 'y'};
@@ -139,6 +139,11 @@ void I_StartFrame(void)
 {
 }
 extern inited;
+extern volatile int skip_doom;
+extern volatile int doom_off;
+//1 while the game loop is running, so it can be quit safely
+volatile int doom_running = 0;
+extern void _prop_request_change(unsigned property, const void *addr, size_t len);
 struct gui_main_struct
 {
     void *obj; // off_0x00;
@@ -166,6 +171,9 @@ void ml_gui_main_task()
     event_t Doomevent;
     int index = 0;
     void *funcs[GMT_NFUNCS];
+    int zoom_held = 0;
+    int zoom_pressed_in_doom = 0;
+    static int restart_value = 0;
     memcpy(funcs, (void *)GMT_FUNCTABLE, 4 * GMT_NFUNCS);
 
     gui_init_end(); // no params?
@@ -186,7 +194,42 @@ void ml_gui_main_task()
         }
 
         index = event->type;
-        if (inited)
+        if (!inited && !doom_off && event->type == 0 && event->param == BGMT_TRASH)
+        {
+            skip_doom = 1;
+        }
+        if ((inited || doom_off) && event->type == 0)
+        {
+            if (event->param == BGMT_PRESS_ZOOM_IN)
+            {
+                zoom_held = 1;
+                zoom_pressed_in_doom = !doom_off;
+            }
+            if (event->param == BGMT_UNPRESS_ZOOM_IN)
+            {
+                zoom_held = 0;
+                //Canon never saw the press if Doom took it
+                if (zoom_pressed_in_doom && doom_off)
+                {
+                    continue;
+                }
+            }
+            //magnify held + Trash: quit Doom, or restart the camera into Doom
+            if (event->param == BGMT_TRASH && zoom_held)
+            {
+                if (doom_off)
+                {
+                    //PROP_REBOOT
+                    _prop_request_change(0x80010003, &restart_value, 4);
+                }
+                else if (doom_running)
+                {
+                    doom_off = 1;
+                }
+                continue; /* Canon never sees this Trash press */
+            }
+        }
+        if (inited && !doom_off)
         {
 
             //uart_printf("// ML button/event handler EVENT: 0x%x TYPE:0x%x\n", event->param, event->type);
@@ -295,6 +338,23 @@ void I_UpdateNoBlit(void)
 }
 
 
+
+//make the Doom area transparent so Canon's screen shows through
+void I_ClearScreen(void)
+{
+    struct MARV *rgb_MARV = MEM(0xfd80);
+    uint32_t *b = rgb_MARV->bitmap_data;
+
+    for (int y = 70; y < 470; y++)
+    {
+        for (int x = 160; x < 800; x++)
+        {
+            b[960 * y + x] = 0;
+        }
+    }
+
+    XimrExe(0xA09A0);
+}
 
 //7% increese in speed with unrolling
 //TODO: find a better way to refill the VRAM buffer

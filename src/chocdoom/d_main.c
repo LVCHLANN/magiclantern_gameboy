@@ -395,6 +395,10 @@ boolean D_GrabMouseCallback(void)
 //
 //  D_DoomLoop
 //
+extern volatile int doom_off;
+extern volatile int doom_running;
+void I_ClearScreen(void);
+
 void D_DoomLoop(void)
 {
     uart_printf("D_DoomLoop!\n");
@@ -430,9 +434,22 @@ void D_DoomLoop(void)
         wipegamestate = gamestate;
     }
 
+    doom_running = 1;
+
     while (1)
     {
-        
+        if (doom_off)
+        {
+            //end the game for good: close the WAD, clear the screen,
+            //then never touch Doom's memory again
+            doom_running = 0;
+            W_CloseFile(lumpinfo[0].wad_file);
+            I_ClearScreen();
+            while (1)
+            {
+                I_Sleep(1000);
+            }
+        }
 
         // frame syncronous IO operations
         I_StartFrame();
