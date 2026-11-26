@@ -67,8 +67,9 @@ int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGH
 
 extern int run_toggle; // g_game.c
 
-int pushbuttonEvents[] = {BGMT_PLAY, BGMT_MENU, BGMT_INFO};
-int pushbuttonMap[] = {KEY_ENTER, KEY_ESCAPE, 'y'};
+// Trash on its own = automap (Magnify + Trash quits; that is handled before this)
+int pushbuttonEvents[] = {BGMT_PLAY, BGMT_MENU, BGMT_INFO, BGMT_TRASH};
+int pushbuttonMap[] = {KEY_ENTER, KEY_ESCAPE, 'y', KEY_TAB};
 
 // Mouse acceleration
 //
