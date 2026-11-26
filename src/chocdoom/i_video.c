@@ -65,6 +65,8 @@ boolean screenvisible;
 int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRESS_UP, BGMT_UNPRESS_DOWN, BGMT_PRESS_DOWN, BGMT_UNPRESS_LEFT, BGMT_PRESS_LEFT, BGMT_UNPRESS_RIGHT, BGMT_PRESS_RIGHT, BGMT_UNPRESS_ZOOM_IN, BGMT_PRESS_ZOOM_IN};
 int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_USE};
 
+extern int run_toggle; // g_game.c
+
 int pushbuttonEvents[] = {BGMT_PLAY, BGMT_MENU, BGMT_INFO};
 int pushbuttonMap[] = {KEY_ENTER, KEY_ESCAPE, 'y'};
 
@@ -281,6 +283,12 @@ void ml_gui_main_task()
                         D_PostEvent(&Doomevent);
                         continue;
                     }
+                }
+                // Q/Av button: switch running on/off
+                if (event->param == BGMT_Q)
+                {
+                    run_toggle = !run_toggle;
+                    continue;
                 }
                 // special case for incrementing weapons
                 if (event->param == BGMT_WHEEL)

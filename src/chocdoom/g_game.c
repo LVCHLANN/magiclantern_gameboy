@@ -320,8 +320,12 @@ static int G_NextWeapon(int direction)
 // or reads it from the demo buffer. 
 // If recording a demo, write it out 
 // 
-void G_BuildTiccmd (ticcmd_t* cmd, int maketic) 
-{ 
+// 200D: running on/off, flipped by the Q/Av button in i_video.c
+int run_toggle = 0;
+static int run_toggle_shown = 0;
+
+void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
+{
     int		i; 
     boolean	strafe;
     boolean	bstrafe; 
@@ -344,7 +348,15 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
     speed = key_speed >= NUMKEYS
          || joybspeed >= MAX_JOY_BUTTONS
          || gamekeydown[key_speed] 
-         || joybuttons[joybspeed];
+         || joybuttons[joybspeed]
+         || run_toggle;
+
+    // 200D: show a message when the run toggle changes
+    if (run_toggle != run_toggle_shown)
+    {
+        run_toggle_shown = run_toggle;
+        players[consoleplayer].message = run_toggle ? "RUN ON" : "RUN OFF";
+    }
  
     forward = side = 0;
     
