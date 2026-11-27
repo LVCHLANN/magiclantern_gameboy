@@ -59,11 +59,19 @@ boolean screensaver_mode = false;
 
 boolean screenvisible;
 
+// 200D codes found with a button log on the camera (not in gui.h):
+// DISP sends 0x08 on press and 0x09 on release. 0x62 is shared by several controls;
+// its arg says which one sent it: dial = 0x0C, DISP = 0x09, ISO screen = 0x1E.
+#define BGMT_PRESS_DISP_200D   0x08
+#define BGMT_UNPRESS_DISP_200D 0x09
+#define WHEEL_ARG_DIAL_200D    0x0C
+
 //buttons mappings for camera
 //Final array size must be a even number which isfollowed by a Unpress keyevent and a Press keyevent
 // Unpress Press Unpress Press Unpress Press..
-int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRESS_UP, BGMT_UNPRESS_DOWN, BGMT_PRESS_DOWN, BGMT_UNPRESS_LEFT, BGMT_PRESS_LEFT, BGMT_UNPRESS_RIGHT, BGMT_PRESS_RIGHT, BGMT_UNPRESS_ZOOM_IN, BGMT_PRESS_ZOOM_IN};
-int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_USE};
+int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRESS_UP, BGMT_UNPRESS_DOWN, BGMT_PRESS_DOWN, BGMT_UNPRESS_LEFT, BGMT_PRESS_LEFT, BGMT_UNPRESS_RIGHT, BGMT_PRESS_RIGHT, BGMT_UNPRESS_ZOOM_IN, BGMT_PRESS_ZOOM_IN, BGMT_UNPRESS_DISP_200D, BGMT_PRESS_DISP_200D};
+// DISP held = strafe (Doom's default strafe key is right Alt)
+int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_USE, KEY_RALT};
 
 extern int run_toggle; // g_game.c
 
@@ -292,7 +300,8 @@ void ml_gui_main_task()
                     continue;
                 }
                 // special case for incrementing weapons
-                if (event->param == BGMT_WHEEL)
+                // (only the dial itself: DISP and the ISO screen also send 0x62)
+                if (event->param == BGMT_WHEEL && event->arg == WHEEL_ARG_DIAL_200D)
                 {
                     if (global_next_weapon)
                     {
