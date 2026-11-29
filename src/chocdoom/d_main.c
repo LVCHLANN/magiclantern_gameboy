@@ -443,6 +443,12 @@ void D_DoomLoop(void)
             //end the game for good: close the WAD, clear the screen,
             //then never touch Doom's memory again
             doom_running = 0;
+            //stop the music first (max 4 s), so the camera doesn't restart mid-playback
+            {
+                extern volatile int music_stop, music_busy;
+                music_stop = 1;
+                for (int w = 0; w < 40 && music_busy; w++) I_Sleep(100);
+            }
             W_CloseFile(lumpinfo[0].wad_file);
             I_ClearScreen();
             //restart the camera so Canon redraws from scratch; NODOOM.FLG tells
