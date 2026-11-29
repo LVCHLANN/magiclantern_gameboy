@@ -154,6 +154,8 @@ extern volatile int skip_doom;
 extern volatile int doom_off;
 //1 while the game loop is running, so it can be quit safely
 volatile int doom_running = 0;
+//private fake event D_DoomLoop sends after quitting, asking the GUI task to restart the camera
+#define DOOM_REBOOT_EVENT 0x7D00
 extern void _prop_request_change(unsigned property, const void *addr, size_t len);
 struct gui_main_struct
 {
@@ -205,6 +207,12 @@ void ml_gui_main_task()
         }
 
         index = event->type;
+        //private message from D_DoomLoop after quitting: restart the camera from this task
+        if (event->type == 0 && event->param == DOOM_REBOOT_EVENT && IS_FAKE(event))
+        {
+            _prop_request_change(0x80010003, &restart_value, 4); //PROP_REBOOT
+            continue;
+        }
         if (!inited && !doom_off && event->type == 0 && event->param == BGMT_TRASH)
         {
             skip_doom = 1;
@@ -363,9 +371,10 @@ void I_ClearScreen(void)
     struct MARV *rgb_MARV = MEM(0xfd80);
     uint32_t *b = rgb_MARV->bitmap_data;
 
-    for (int y = 70; y < 470; y++)
+    // the part of the 960x540 buffer the LCD shows (720x480 at 120,30)
+    for (int y = 30; y < 30 + 480; y++)
     {
-        for (int x = 160; x < 800; x++)
+        for (int x = 120; x < 120 + 720; x++)
         {
             b[960 * y + x] = 0;
         }
@@ -382,37 +391,42 @@ void I_FinishUpdate(void)
     struct MARV *rgb_MARV = MEM(0xfd80);
     uint32_t *b = rgb_MARV->bitmap_data;
 
+    // The buffer is 960x540; the 200D LCD shows the middle 720x480, at (120,30).
+    // Doom's 320x200 is stretched to fill the LCD: 720x480, x2.25 wide and x2.4 tall.
     const int src_w = 320;
     const int src_h = 200;
-    const int dst_x = 160;
-    const int dst_y = 70;
+    const int dst_w = 720;
+    const int dst_h = 480;
+    const int dst_x = 120;
+    const int dst_y = 30;
     const int out_w = 960;
-    int src_y = 0;
 
-    //value to go from row+0 end to row+2 start
-    const int row_ofsfet = out_w-src_w-src_w;
-
-    //two pointers to draw 2 rows at once
-    uint32_t *row1 = b + out_w*(dst_y) + dst_x;
-    uint32_t *row2 = b + out_w*(dst_y+1) + dst_x;
-
-    //to reduce lookups per loop
-    uint32_t color = 0;
     for (int i = 0; i < src_h; i++)
     {
-        src_y = i * src_w;
-        for(int j = 0; j < src_w; j++){
-            //compute color once
-            color = rgb32_palette[I_VideoBuffer[src_y + j]];
-            //draw twice in each row
-            *row1++ = color;
-            *row1++ = color;
-            *row2++ = color;
-            *row2++ = color;
-          }
-        //move each pointer by two rows
-        row1 = row1 + out_w + row_ofsfet;
-        row2 = row2 + out_w + row_ofsfet;
+        // destination rows covered by source row i (2 or 3 of them)
+        const int y0 = (i * dst_h) / src_h;
+        const int y1 = ((i + 1) * dst_h) / src_h;
+        const byte *src = I_VideoBuffer + i * src_w;
+        uint32_t *first = b + out_w * (dst_y + y0) + dst_x;
+        uint32_t *row = first;
+
+        // draw the first row: each pixel 2 or 3 times wide (pattern 2,2,2,3)
+        for (int j = 0; j < src_w; j += 4)
+        {
+            uint32_t color = rgb32_palette[src[j]];
+            *row++ = color; *row++ = color;
+            color = rgb32_palette[src[j + 1]];
+            *row++ = color; *row++ = color;
+            color = rgb32_palette[src[j + 2]];
+            *row++ = color; *row++ = color;
+            color = rgb32_palette[src[j + 3]];
+            *row++ = color; *row++ = color; *row++ = color;
+        }
+        // repeat it for the other row(s)
+        for (int y = y0 + 1; y < y1; y++)
+        {
+            memcpy(b + out_w * (dst_y + y) + dst_x, first, dst_w * sizeof(uint32_t));
+        }
     }
 
     XimrExe(0xA09A0);

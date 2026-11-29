@@ -445,6 +445,23 @@ void D_DoomLoop(void)
             doom_running = 0;
             W_CloseFile(lumpinfo[0].wad_file);
             I_ClearScreen();
+            //restart the camera so Canon redraws from scratch; NODOOM.FLG tells
+            //the next boot to skip Doom once
+            {
+                extern FILE *_FIO_CreateFile(const char *name); // Canon stub, -1 on error
+                extern int _FIO_WriteFile(FILE *f, const void *buf, size_t size);
+                extern void sync_caches();
+                extern void GUI_Control(int bgmt_code, int obj, int arg, int unknown);
+                static char flag[4] = "1";
+                FILE *f = _FIO_CreateFile("B:/NODOOM.FLG");
+                if (f != (FILE *)-1 && f != 0)
+                {
+                    sync_caches();
+                    _FIO_WriteFile(f, flag, 1);
+                    FIO_CloseFile(f);
+                }
+                GUI_Control(0x7D00, 0, -123456, 0); //DOOM_REBOOT_EVENT (i_video.c), FAKE_BTN
+            }
             while (1)
             {
                 I_Sleep(1000);

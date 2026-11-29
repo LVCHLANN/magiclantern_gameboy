@@ -12,6 +12,8 @@
 
 
 extern void gui_main_task();
+extern int _FIO_GetFileSize(const char *filename, uint32_t *size);
+extern int _FIO_RemoveFile(const char *filename);
 
 //For DOOM
 extern void D_DoomMain(void);
@@ -101,6 +103,13 @@ static void DUMP_ASM task_doom()
     for (int i = 0; i < 30 && !skip_doom; i++)
     {
         msleep(100);
+    }
+    //quitting Doom restarts the camera and leaves NODOOM.FLG: start as a normal camera this once
+    uint32_t flag_size = 0;
+    if (_FIO_GetFileSize("B:/NODOOM.FLG", &flag_size) == 0)
+    {
+        _FIO_RemoveFile("B:/NODOOM.FLG");
+        skip_doom = 1;
     }
     if (skip_doom)
     {
