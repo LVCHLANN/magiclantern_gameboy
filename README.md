@@ -61,9 +61,16 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 - Doom's own menu option, Quit Game, doesn't exit.
 - In normal camera mode, the same combo restarts the camera straight into Doom.
 
+### Music
+
+- Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
+- Put the same WAV on the card twice, as `DCIM/MUSIC/MUSIC_01.WAV` and `DCIM/MUSIC/MUSIC_03.WAV`. Use 48 kHz, 16-bit, stereo, uncompressed PCM. It loops.
+- Volume follows Doom's Sound Volume menu. Remove the WAVs to turn music off.
+- If the camera froze while music was starting, a `MUSIC.TRY` file stays on the card and the next start is silent. Delete it to try again. `MUSLOG.TXT` says why music was skipped.
+
 ### Known limitations
 
-- No sound.
+- No sound effects, and one music track for the whole game.
 - The half-press shutter still focuses. Set the lens to MF to avoid that.
 - Don't press ISO while playing: it opens Canon's ISO setting behind Doom and can change the camera's ISO.
 - In photo mode, don't press Magnify or the button next to it while playing: they reach Canon's own functions.
