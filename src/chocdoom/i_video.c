@@ -74,8 +74,11 @@ int buttonEvents[] = {BGMT_Q_SET_UNPRESS, BGMT_Q_SET, BGMT_UNPRESS_UP, BGMT_PRES
 int buttonMap[] = {KEY_FIRE, KEY_UPARROW, KEY_DOWNARROW, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_USE, KEY_RALT};
 
 extern int run_toggle; // g_game.c
+extern volatile int use_tap; // g_game.c
+extern boolean menuactive; // m_menu.c (also true during yes/no prompts)
+extern boolean usergame; // g_game.c, false on the title screen and in demos
 
-// Trash on its own = automap (Magnify + Trash quits; that is handled before this)
+// Trash on its own = automap (with Magnify or DISP held it quits; that is handled before this)
 int pushbuttonEvents[] = {BGMT_PLAY, BGMT_MENU, BGMT_INFO, BGMT_TRASH};
 int pushbuttonMap[] = {KEY_ENTER, KEY_ESCAPE, 'y', KEY_TAB};
 
@@ -186,6 +189,8 @@ void ml_gui_main_task()
     void *funcs[GMT_NFUNCS];
     int zoom_held = 0;
     int zoom_pressed_in_doom = 0;
+    int disp_held = 0;
+    int disp_pressed_in_doom = 0;
     static int restart_value = 0;
     memcpy(funcs, (void *)GMT_FUNCTABLE, 4 * GMT_NFUNCS);
 
@@ -233,8 +238,22 @@ void ml_gui_main_task()
                     continue;
                 }
             }
-            //magnify held + Trash: quit Doom, or restart the camera into Doom
-            if (event->param == BGMT_TRASH && zoom_held)
+            //same for DISP: in photo mode magnify opens Canon's AF point screen instead
+            if (event->param == BGMT_PRESS_DISP_200D)
+            {
+                disp_held = 1;
+                disp_pressed_in_doom = !doom_off;
+            }
+            if (event->param == BGMT_UNPRESS_DISP_200D)
+            {
+                disp_held = 0;
+                if (disp_pressed_in_doom && doom_off)
+                {
+                    continue;
+                }
+            }
+            //magnify or DISP held + Trash: quit Doom, or restart the camera into Doom
+            if (event->param == BGMT_TRASH && (zoom_held || disp_held))
             {
                 if (doom_off)
                 {
@@ -287,6 +306,13 @@ void ml_gui_main_task()
                             continue;
                         }
                     }
+                }
+                // INFO while playing: one tap of Use. In menus, prompts and the title
+                // screen it stays 'y'. (It only reports presses, hence a tap.)
+                if (event->param == BGMT_INFO && usergame && !menuactive)
+                {
+                    use_tap = 1;
+                    continue;
                 }
                 for (int index = 0; index < sizeof(pushbuttonEvents) / sizeof(int); index++)
                 {

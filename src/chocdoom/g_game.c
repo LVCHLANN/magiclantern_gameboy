@@ -322,6 +322,8 @@ static int G_NextWeapon(int direction)
 // 
 // 200D: running on/off, flipped by the Q/Av button in i_video.c
 int run_toggle = 0;
+// 200D: set by INFO in i_video.c, used up by the next tic
+volatile int use_tap = 0;
 static int run_toggle_shown = 0;
 
 void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
@@ -447,8 +449,10 @@ void G_BuildTiccmd (ticcmd_t* cmd, int maketic)
  
     if (gamekeydown[key_use]
      || joybuttons[joybuse]
-     || mousebuttons[mousebuse])
+     || mousebuttons[mousebuse]
+     || use_tap)
     { 
+	use_tap = 0;
 	cmd->buttons |= BT_USE;
 	// clear double clicks if hit use button 
 	dclicks = 0;                   
