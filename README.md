@@ -46,6 +46,9 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 | SET               | Fire                 |
 | Magnify           | Use (open doors etc.)|
 | Main dial         | Next weapon          |
+| DISP (hold)       | Strafe with left / right |
+| Q/Av              | Run on / off         |
+| Trash             | Map on / off         |
 | MENU              | Esc (menu)           |
 | Playback          | Enter                |
 | INFO              | Y (confirm prompts)  |
@@ -54,12 +57,14 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 
 - Doom launches automatically when the camera turns on.
 - To skip Doom and use the camera normally, **tap** Trash repeatedly in the first few seconds. Holding it doesn't work.
-- While playing, **hold Magnify and tap Trash** to quit Doom.
+- While playing, **hold Magnify and tap Trash** to quit. The camera restarts into its normal screen, using a temporary `NODOOM.FLG` file on the card to skip Doom once.
 - In normal camera mode, the same combo restarts the camera straight into Doom.
 
 ### Known limitations
 
-- No sound, running, strafing or automap.
+- No sound.
+- The half-press shutter still focuses. Set the lens to MF to avoid that.
+- Don't press ISO while playing: it opens Canon's ISO setting behind Doom and can change the camera's ISO.
 - No pause/resume: Doom uses a fixed memory block that isn't reserved from Canon's firmware, so it has to quit fully when you leave it.
 - If the camera freezes, take out the battery, then the card.
 
