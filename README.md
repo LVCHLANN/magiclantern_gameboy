@@ -65,6 +65,7 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 
 - Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
 - Put the same WAV on the card twice, as `DCIM/MUSIC/MUSIC_01.WAV` and `DCIM/MUSIC/MUSIC_03.WAV`. Use 48 kHz, 16-bit, stereo, uncompressed PCM. It loops.
+- [contrib/doom_music](contrib/doom_music) converts the music in your own WAD to WAVs like that (macOS and Linux).
 - Volume follows Doom's Sound Volume menu. Remove the WAVs to turn music off.
 - If the camera froze while music was starting, a `MUSIC.TRY` file stays on the card and the next start is silent. Delete it to try again. `MUSLOG.TXT` says why music was skipped.
 
