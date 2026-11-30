@@ -65,7 +65,9 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 
 Volume, run, messages, screen size and detail are kept in `DOOM/SETTINGS.CFG` on the card. They're saved 3 seconds after the last change, and when you quit with the button combo. Delete the file to go back to the defaults.
 
-### Music
+### Sound
+
+- Sound effects come straight from the WAD and need no setup. Effects and music are mixed live, up to 8 effects at once, in mono.
 
 - Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
 - Each song is a WAV named after its lump, such as `DOOM/MUSIC/D_E1M1.WAV` on the card: 48 kHz, 16-bit, stereo, uncompressed PCM. If a song's file is missing, `DCIM/MUSIC/MUSIC_01.WAV` is used, if there is one.
@@ -75,7 +77,7 @@ Volume, run, messages, screen size and detail are kept in `DOOM/SETTINGS.CFG` on
 
 ### Known limitations
 
-- No sound effects.
+- Sound only works in photo mode with Live View off, and has only been tried on one camera.
 - The half-press shutter still focuses. Set the lens to MF to avoid that.
 - Don't press ISO while playing: it opens Canon's ISO setting behind Doom and can change the camera's ISO.
 - In photo mode, don't press Magnify or the button next to it while playing: they reach Canon's own functions.
