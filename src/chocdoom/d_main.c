@@ -156,6 +156,7 @@ void D_ProcessEvents(void)
 // wipegamestate can be set to -1 to force a wipe on the next draw
 gamestate_t wipegamestate = GS_DEMOSCREEN;
 extern boolean setsizeneeded;
+extern void doom_settings_load(void); // doom_settings.c
 extern int showMessages;
 void R_ExecuteSetViewSize(void);
 
@@ -397,6 +398,8 @@ boolean D_GrabMouseCallback(void)
 //
 extern volatile int doom_off;
 extern volatile int doom_running;
+extern void doom_settings_tick(void);
+extern void doom_settings_quit(void);
 void I_ClearScreen(void);
 
 void D_DoomLoop(void)
@@ -449,6 +452,7 @@ void D_DoomLoop(void)
                 music_stop = 1;
                 for (int w = 0; w < 40 && music_busy; w++) I_Sleep(100);
             }
+            doom_settings_quit();
             W_CloseFile(lumpinfo[0].wad_file);
             I_ClearScreen();
             //restart the camera so Canon redraws from scratch; NODOOM.FLG tells
@@ -473,6 +477,8 @@ void D_DoomLoop(void)
                 I_Sleep(1000);
             }
         }
+
+        doom_settings_tick();
 
         // frame syncronous IO operations
         I_StartFrame();
@@ -1430,6 +1436,7 @@ void D_DoomMain(void)
     D_BindVariables();
     DEH_printf("M_LoadDefaults\n");
     M_LoadDefaults();
+    doom_settings_load(); // 200D: DOOM/SETTINGS.CFG
 
     // Save configuration at exit.
     I_AtExit(M_SaveDefaults, false);

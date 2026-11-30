@@ -61,6 +61,10 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 - Doom's own menu option, Quit Game, doesn't exit.
 - In normal camera mode, the same combo restarts the camera straight into Doom.
 
+### Settings
+
+Volume, run, messages, screen size and detail are kept in `DOOM/SETTINGS.CFG` on the card. They're saved 3 seconds after the last change, and when you quit with the button combo. Delete the file to go back to the defaults.
+
 ### Music
 
 - Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
