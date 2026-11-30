@@ -64,14 +64,14 @@ Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
 ### Music
 
 - Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
-- Put the same WAV on the card twice, as `DCIM/MUSIC/MUSIC_01.WAV` and `DCIM/MUSIC/MUSIC_03.WAV`. Use 48 kHz, 16-bit, stereo, uncompressed PCM. It loops.
+- Each song is a WAV named after its lump, such as `DOOM/MUSIC/D_E1M1.WAV` on the card: 48 kHz, 16-bit, stereo, uncompressed PCM. If a song's file is missing, `DCIM/MUSIC/MUSIC_01.WAV` is used, if there is one.
 - [contrib/doom_music](contrib/doom_music) converts the music in your own WAD to WAVs like that (macOS and Linux).
 - Volume follows Doom's Sound Volume menu. Remove the WAVs to turn music off.
 - If the camera froze while music was starting, a `MUSIC.TRY` file stays on the card and the next start is silent. Delete it to try again. `MUSLOG.TXT` says why music was skipped.
 
 ### Known limitations
 
-- No sound effects, and one music track for the whole game.
+- No sound effects.
 - The half-press shutter still focuses. Set the lens to MF to avoid that.
 - Don't press ISO while playing: it opens Canon's ISO setting behind Doom and can change the camera's ISO.
 - In photo mode, don't press Magnify or the button next to it while playing: they reach Canon's own functions.

@@ -598,6 +598,8 @@ void S_StartMusic(int m_id)
     S_ChangeMusic(m_id, false);
 }
 
+extern void doom_music_want(const char *name, int looping);
+
 void S_ChangeMusic(int musicnum, int looping)
 {
     musicinfo_t *music = NULL;
@@ -644,6 +646,7 @@ void S_ChangeMusic(int musicnum, int looping)
     I_PlaySong(handle, looping);
 
     mus_playing = music;
+    doom_music_want(music->name, looping); // 200D: doom_music.c plays the WAV
 }
 
 boolean S_MusicPlaying(void)
