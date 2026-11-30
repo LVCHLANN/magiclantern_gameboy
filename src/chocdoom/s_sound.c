@@ -646,7 +646,7 @@ void S_ChangeMusic(int musicnum, int looping)
     I_PlaySong(handle, looping);
 
     mus_playing = music;
-    doom_music_want(music->name, looping); // 200D: doom_music.c plays the WAV
+    doom_music_want(music->name, looping); // 200D: doom_audio.c plays the WAV
 }
 
 boolean S_MusicPlaying(void)

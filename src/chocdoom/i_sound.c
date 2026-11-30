@@ -89,8 +89,11 @@ static int snd_mport = 0;
 
 // Compiled-in sound modules:
 
+extern sound_module_t sound_200d_module; // doom_audio.c
+
 static sound_module_t *sound_modules[] = 
 {
+    &sound_200d_module,
 #ifdef FEATURE_SOUND
     &sound_sdl_module,
     &sound_pcsound_module,

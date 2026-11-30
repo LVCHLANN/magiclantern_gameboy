@@ -17,7 +17,7 @@ extern int _FIO_RemoveFile(const char *filename);
 
 //For DOOM
 extern void D_DoomMain(void);
-extern void doom_music_task(); // doom_music.c
+extern void doom_music_task(); // doom_audio.c
 extern void ml_gui_main_task();
 //event ring buffer
  int inited = 0;
