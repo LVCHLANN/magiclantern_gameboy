@@ -374,6 +374,18 @@ void I_Error (char *error, ...)
     va_end(argptr);
     uart_printf(msgbuf);
 
+    // 200D: nothing is shown on screen, so leave the message on the card
+    {
+        extern void dump_file(char *name, uint32_t addr, uint32_t size);
+        extern void sync_caches();
+        static char on_card[512];
+        int n = 0;
+        while (n < (int)sizeof(on_card) - 1 && msgbuf[n]) { on_card[n] = msgbuf[n]; n++; }
+        on_card[n++] = '\n';
+        sync_caches();
+        dump_file("DOOMERR.TXT", (uint32_t)on_card, n);
+    }
+
     // Shutdown. Here might be other errors.
 
     entry = exit_funcs;

@@ -365,11 +365,11 @@ void doom_music_task()
     clear_slot();
     _FIO_RemoveFile(TRY_FILE); // got here, so nothing froze
     for (int t = 0; t < 1000 && !reader_done; t += 50) msleep(50);
-    music_busy = 0;
     static char line[160];
     M_snprintf(line, sizeof(line), "%s late=%d music_gaps_ms=%d music_memory=%d", why ? why : "ended normally",
                (int)ring_late, (int)(music_gaps / 48), music_buf != 0);
     mus_note(line);
+    music_busy = 0; // last: the restart on quit waits for this
 }
 
 // ---------------------------------------------------------------- Doom's side
