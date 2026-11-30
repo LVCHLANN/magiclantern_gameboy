@@ -21,25 +21,26 @@ See what's in your WAD:
 python3 doom_music.py /path/to/DOOM.WAD --list
 ```
 
-Convert everything into a folder called `doom_music_wav` (about 800 MB for Doom, a few minutes on a recent computer):
+Convert everything into a folder called `doom_music_wav` (about 800 MB for Doom, under ten minutes on a recent computer):
 
 ```
 python3 doom_music.py /path/to/DOOM.WAD
 ```
 
-Convert one track and put it on the camera's card:
+Convert everything and put it on the camera's card, in `DOOM/MUSIC`:
 
 ```
-python3 doom_music.py /path/to/DOOM.WAD --install E1M1 --card /path/to/card
+python3 doom_music.py /path/to/DOOM.WAD --install --card /path/to/card
 ```
 
 The card is usually `/Volumes/EOS_DIGITAL` on macOS, and somewhere under `/media` or `/run/media` on Linux.
 Add `--force` to replace music already on the card. Eject the card properly afterwards.
 
-For now Doom plays one track for the whole game, so only one can be installed at a time.
+Doom picks the right song by itself. Add `--tracks E1M1,E1M2` to convert or install only some.
 
 ## Good to know
 
+- The sound is shaped for the camera's tiny speaker: deep bass is removed and replaced with higher harmonics of the same notes, the very top is cut, and the volume is evened out within and between songs. It will sound thin on good speakers. `--sound flat` leaves the tone alone.
 - `--gain 1.5` makes it louder, `--gain 0.7` quieter. Use it with `--force` to convert again.
 - The music is played by a small built-in synthesiser with the WAD's own AdLib instruments. It's an approximation, and mono, because the camera has one speaker.
 - Songs are cut exactly at the end of the score so they can loop.

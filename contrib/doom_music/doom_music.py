@@ -8,7 +8,7 @@ an approximation of an AdLib card, not an exact emulation.
   ./doom_music.py DOOM.WAD --list
   ./doom_music.py DOOM.WAD                          convert everything into ./doom_music_wav
   ./doom_music.py DOOM.WAD --tracks E1M1,E1M2       convert some
-  ./doom_music.py DOOM.WAD --install E1M1 --card /Volumes/EOS_DIGITAL
+  ./doom_music.py DOOM.WAD --install --card /Volumes/EOS_DIGITAL    convert and put on the card
 
 Doom's music is copyrighted. The WAVs are for your own use: don't share or upload them.
 
@@ -382,15 +382,105 @@ def synthesise(mus, genmidi):
     return out
 
 
+# ---------------------------------------------------------------- sound for a tiny speaker
+
+def lowpass(freq, q=0.7071):
+    w = 2 * math.pi * freq / RATE
+    c, a = math.cos(w), math.sin(w) / (2 * q)
+    return ((1 - c) / 2 / (1 + a), (1 - c) / (1 + a), (1 - c) / 2 / (1 + a), -2 * c / (1 + a), (1 - a) / (1 + a))
+
+
+def highpass(freq, q=0.7071):
+    w = 2 * math.pi * freq / RATE
+    c, a = math.cos(w), math.sin(w) / (2 * q)
+    return ((1 + c) / 2 / (1 + a), -(1 + c) / (1 + a), (1 + c) / 2 / (1 + a), -2 * c / (1 + a), (1 - a) / (1 + a))
+
+
+def filtered(x, *stages):
+    for b0, b1, b2, a1, a2 in stages:
+        out = array.array("d", bytes(8 * len(x)))
+        z1 = z2 = 0.0
+        for i, v in enumerate(x):
+            y = b0 * v + z1
+            z1 = b1 * v - a1 * y + z2
+            z2 = b2 * v - a2 * y
+            out[i] = y
+        x = out
+    return x
+
+
+BASS_CUT = 250.0    # the camera's speaker makes next to nothing below this
+TOP_CUT = 9000.0
+
+
+def for_small_speaker(x):
+    """Drop what the speaker can't play, but keep the bass line as harmonics it can."""
+    steep_cut = (highpass(BASS_CUT, 0.5412), highpass(BASS_CUT, 1.3066))
+    main = filtered(x, *steep_cut, lowpass(TOP_CUT))
+    low = filtered(x, lowpass(BASS_CUT), lowpass(BASS_CUT))
+    # squash the bass into a buzz of the same size: lots of harmonics, whatever its level
+    size, fall = 0.0, math.exp(-1 / (0.08 * RATE))
+    for i, v in enumerate(low):
+        size = max(abs(v), size * fall)
+        low[i] = size * math.tanh(3.0 * v / size + 0.5) if size > 1e-5 else 0.0
+    harmonics = filtered(low, *steep_cut, lowpass(1500.0))
+    for i, v in enumerate(harmonics):
+        main[i] += 1.3 * v
+    return main
+
+
+# how ears weigh frequencies: the ITU-R BS.1770 curve at 48 kHz
+EAR = ((1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585),
+       (1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621))
+TARGET = 0.153      # about -14 LUFS once both channels are counted
+
+
+def block_levels(x, size):
+    return [math.sqrt(sum(v * v for v in x[i:i + size]) / len(x[i:i + size])) for i in range(0, len(x), size)]
+
+
+def loudness(x):
+    """RMS of the parts that are actually playing (quiet stretches don't count)."""
+    levels = block_levels(x, RATE // 5)
+    for gate in (0.0, 0.2):
+        mean = math.sqrt(sum(v * v for v in levels) / len(levels))
+        levels = [v for v in levels if v >= mean * gate] or levels
+    return math.sqrt(sum(v * v for v in levels) / len(levels))
+
+
+def even_out(x):
+    """Bring quiet passages up and loud ones down, gently, without raising silence."""
+    size = RATE // 100
+    target = loudness(x)
+    if not target:
+        return x
+    power, gain = target * target, 1.0
+    out = array.array("d", bytes(8 * len(x)))
+    for b, level in enumerate(block_levels(x, size)):
+        if level > target * 0.02:        # hold during rests
+            power += (level * level - power) * (0.10 if level * level > power else 0.02)
+        want = min(2.8, max(0.5, (target / math.sqrt(power)) ** 0.7))
+        start = b * size
+        chunk = x[start:start + size]
+        step = (want - gain) * 0.2 / len(chunk)
+        for i, v in enumerate(chunk):
+            gain += step
+            out[start + i] = v * gain
+    return out
+
+
 # ---------------------------------------------------------------- WAV
 
-def write_wav(path, mono, gain):
+def write_wav(path, mono, gain, sound="camera"):
     """Level the sound, then write the exact header the camera's player expects (44 bytes)."""
-    levels = sorted(abs(v) for v in mono[::37])
-    loud = levels[int(len(levels) * 0.995)] or max(levels)
-    if not loud:
+    if not any(mono):
         raise MusicError("came out silent")
-    scale = 0.6 * gain / loud
+    if sound == "camera":
+        mono = even_out(for_small_speaker(mono))
+    level = loudness(filtered(mono, *EAR))
+    if not level:
+        raise MusicError("came out silent")
+    scale = TARGET * gain / level
     # rare peaks are rounded off instead of making the whole song quieter
     pcm = array.array("h", bytes(4 * len(mono)))
     edge = int(0.005 * RATE)
@@ -428,9 +518,9 @@ def write_wav(path, mono, gain):
 
 def convert(job):
     """Runs in its own process. Returns (name, seconds or None, error or None)."""
-    name, mus, genmidi, path, gain = job
+    name, mus, genmidi, path, gain, sound = job
     try:
-        return name, write_wav(path, synthesise(mus, genmidi), gain), None
+        return name, write_wav(path, synthesise(mus, genmidi), gain, sound), None
     except MusicError as e:
         return name, None, str(e)
 
@@ -442,24 +532,43 @@ def lump_name(text):
     return text if text.startswith("D_") else "D_" + text
 
 
-def install(card, wav, force):
-    dcim = os.path.join(card, "DCIM")
-    if not os.path.isdir(dcim):
-        raise MusicError("%s doesn't look like the camera's card (no DCIM folder)" % card)
-    music = os.path.join(dcim, "MUSIC")
-    targets = [os.path.join(music, n) for n in ("MUSIC_01.WAV", "MUSIC_03.WAV")]
-    if any(os.path.exists(t) for t in targets) and not force:
-        raise MusicError("the card already has music; add --force to replace it")
-    os.makedirs(music, exist_ok=True)
-    need = 2 * os.path.getsize(wav)
+def same_file(a, b):
+    if os.path.getsize(a) != os.path.getsize(b):
+        return False
+    with open(a, "rb") as fa, open(b, "rb") as fb:
+        while True:
+            x, y = fa.read(1 << 20), fb.read(1 << 20)
+            if x != y:
+                return False
+            if not x:
+                return True
+
+
+def copy_to_card(card, pairs, force):
+    """Copy (source, target) pairs. Checks everything first, so it either starts safely or not at all."""
+    pairs = [(s, t) for s, t in pairs if not (os.path.exists(t) and same_file(s, t))]
+    taken = [t for _, t in pairs if os.path.exists(t)]
+    if taken and not force:
+        raise MusicError("the card already has different music (%s); add --force to replace it"
+                         % ", ".join(os.path.basename(t) for t in taken[:3]))
+    need = sum(os.path.getsize(s) for s, _ in pairs)
     if shutil.disk_usage(card).free < need:
         raise MusicError("not enough space on the card (needs %d MB)" % (need // 1000000 + 1))
-    for t in targets:
-        shutil.copyfile(wav, t)
-        with open(wav, "rb") as a, open(t, "rb") as b:
-            if hashlib.sha256(a.read()).digest() != hashlib.sha256(b.read()).digest():
-                raise MusicError("%s didn't copy correctly" % t)
-    return targets
+    for s, t in pairs:
+        os.makedirs(os.path.dirname(t), exist_ok=True)
+        shutil.copyfile(s, t)
+        if not same_file(s, t):
+            raise MusicError("%s didn't copy correctly" % t)
+        print("Installed %s" % t, flush=True)
+    if not pairs:
+        print("The card already has this music.")
+
+
+def check_card(card):
+    if not os.path.isdir(os.path.join(card, "DCIM")):
+        raise MusicError("%s doesn't look like the camera's card (no DCIM folder)" % card)
+    if not os.path.isdir(os.path.join(card, "DOOM")):
+        raise MusicError("%s has no DOOM folder; set Doom up on the card first" % card)
 
 
 def self_test():
@@ -480,12 +589,27 @@ def self_test():
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "t.wav")
         write_wav(path, out, 1.0)
+        # a deep note must lose its bottom but keep harmonics; a middle one must survive
+        for freq, keep in ((60, False), (1000, True)):
+            tone = array.array("d", (math.sin(2 * math.pi * freq * i / RATE) for i in range(RATE)))
+            done = for_small_speaker(tone)[RATE // 2:]
+
+            def part(f):
+                re = sum(v * math.cos(2 * math.pi * f * i / RATE) for i, v in enumerate(done))
+                im = sum(v * math.sin(2 * math.pi * f * i / RATE) for i, v in enumerate(done))
+                return 2 * math.hypot(re, im) / len(done)
+            assert (part(freq) > 0.8) if keep else (part(freq) < 0.02), "%d Hz: %f" % (freq, part(freq))
+            assert keep or sum(part(60 * k) for k in range(5, 12)) > 0.15, "bass harmonics missing"
+        # a quiet half must come up towards a loud half
+        step = array.array("d", ((0.1 if i < 4 * RATE else 0.5) * math.sin(i / 8) for i in range(8 * RATE)))
+        ev = even_out(step)
+        assert loudness(ev[5 * RATE:7 * RATE]) / loudness(ev[2 * RATE:3 * RATE]) < 3, "not evened out"
         with open(path, "rb") as f:
             head = f.read(44)
         assert os.path.getsize(path) == 44 + len(out) * 4
         assert head[:4] == b"RIFF" and head[36:40] == b"data"
         for bad in (b"", b"MThd", b"MUS\x1a", mus[:-1], mus[:20]):
-            assert convert(("x", bad, genmidi, path, 1.0))[2], "bad music was accepted"
+            assert convert(("x", bad, genmidi, path, 1.0, "camera"))[2], "bad music was accepted"
         for bad in (b"", b"IWAD", b"PWAD" + struct.pack("<ii", 9, 12), b"IWAD" + struct.pack("<ii", -1, 12)):
             with open(path, "wb") as f:
                 f.write(bad)
@@ -505,9 +629,11 @@ def main():
     p.add_argument("--tracks", help="only these, separated by commas, such as E1M1,E1M2")
     p.add_argument("--out", default="doom_music_wav", help="output folder (default: %(default)s)")
     p.add_argument("--gain", type=float, default=1.0, help="loudness, 0.1 to 3 (default: %(default)s)")
+    p.add_argument("--sound", choices=("camera", "flat"), default="camera",
+                   help="camera: suited to its tiny speaker (default); flat: untouched tone")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="how many to convert at once")
     p.add_argument("--force", action="store_true", help="replace files that already exist")
-    p.add_argument("--install", metavar="TRACK", help="also put this one track on the camera's card")
+    p.add_argument("--install", action="store_true", help="also put the tracks on the camera's card")
     p.add_argument("--card", help="where the card is mounted, such as /Volumes/EOS_DIGITAL")
     p.add_argument("--self-test", action="store_true", help="check the script itself; needs no WAD")
     a = p.parse_args()
@@ -517,6 +643,8 @@ def main():
         p.error("give your WAD file")
     if a.install and not a.card:
         p.error("--install needs --card")
+    if a.install:
+        check_card(a.card)
     if not 0.1 <= a.gain <= 3:
         p.error("--gain must be between 0.1 and 3")
     lumps = read_wad(a.wad)
@@ -534,12 +662,8 @@ def main():
         raise MusicError("%s has no GENMIDI instruments; use the main game WAD" % a.wad)
     if a.tracks:
         wanted = [lump_name(t) for t in a.tracks.split(",") if t.strip()]
-    elif a.install:
-        wanted = []
     else:
         wanted = list(lumps)
-    if a.install:
-        wanted.append(lump_name(a.install))
     wanted = list(dict.fromkeys(wanted))
     missing = [n for n in wanted if n not in lumps]
     if missing:
@@ -559,7 +683,7 @@ def main():
             copies.append((n, first[key]))
         else:
             first[key] = n
-    jobs = [(n, lumps[n], genmidi, paths[n], a.gain) for n in first.values()]
+    jobs = [(n, lumps[n], genmidi, paths[n], a.gain, a.sound) for n in first.values()]
     failed = set()
     if jobs:
         print("Converting %d tracks, please wait..." % len(jobs))
@@ -579,11 +703,8 @@ def main():
             print("%-9s same as %s" % (n, source))
     print("WAVs are in %s" % os.path.abspath(a.out))
     if a.install:
-        name = lump_name(a.install)
-        if name in failed:
-            raise MusicError("%s couldn't be converted, so nothing was installed" % name)
-        for t in install(a.card, paths[name], a.force):
-            print("Installed %s" % t)
+        folder = os.path.join(a.card, "DOOM", "MUSIC")
+        copy_to_card(a.card, [(paths[n], os.path.join(folder, n + ".WAV")) for n in wanted if n not in failed], a.force)
     if failed:
         raise MusicError("%d tracks failed" % len(failed))
     return None
