@@ -117,10 +117,16 @@ static void DUMP_ASM task_doom()
         doom_off = 1;
         return;
     }
+#ifdef GAME_GB
+    inited = 1;
+    extern void gb_start(void);
+    gb_start(); // never returns
+#else
     task_create("DOOMMUS", 0x1e, 0x2000, doom_music_task, 0);
     inited = 1;
     uart_printf("Starting doom!");
     D_DoomMain();
+#endif
     while (true)
     {
         //uart_printf("Hello! I am in a error state so um yeah\n");
@@ -182,7 +188,11 @@ void boot_post_init_task(void)
     //MEM(0x115d8) = (int)&uart_printf | 1;
     //MEM(0x115e4) =  (int)&uart_printf | 1;
     msleep(1000);
+#ifdef GAME_GB
+    task_create("GAMEBOY", 0x1f, 0x4000, task_doom, 0); // more stack for the emulator
+#else
     task_create("DOOM", 0x1f, 0x1000, task_doom, 0);
+#endif
     #if defined(SSID) && defined(PASS) && defined(IP)
     task_create("Updater",0x10,0x1000,task_update,0);
     #endif

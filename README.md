@@ -1,108 +1,115 @@
-For 200D.101 using [stm32doom](https://github.com/floppes/stm32doom)
+Game Boy on the Canon EOS 200D
+==============================
 
-To compile:
+Plays original Game Boy games on a Canon EOS 200D, on the camera's own screen and buttons.
+It runs the [Peanut-GB](https://github.com/deltabeard/Peanut-GB) emulator through Magic Lantern,
+and is built on the [Doom port for the 200D](https://github.com/LVCHLANN/magiclantern_doom)
+(itself from [turtiustrek's magiclantern_doom](https://github.com/turtiustrek/magiclantern_doom)).
 
-```
-cd platform/200D.101
-make clean && make -j32
-```
-With WIFI updater([WIP](https://github.com/coon42/drysh_tools)):
-```
-make clean && make CFLAG_USER='-DSSID=\"turtius\" -DPASS=\"turtius@123\" -DIP=\"192.168.100.13\"' -j32
-```
-Attributions:
-
--[kitor](https://github.com/kitor) & names_are_hard: display code
-
--[coon](https://github.com/coon42): wifi updater
-
-Canon EOS 200D notes (this fork)
---------------------------------
-
-This fork adds save/load and some 200D-specific controls on top of the original.
+**Early and experimental.** So far it has only been tested on a real camera with a small homemade
+test cartridge (`contrib/gb_test`), not with real games. There is no sound yet.
 
 ### Requirements
 
-- **Camera firmware must be exactly 1.0.1.** Other versions (including 1.1.0) won't work. Downgrade first if you need to.
-- An SD card already made bootable for Magic Lantern, with `autoexec.bin` in its root.
-- Your own `DOOM.WAD` in a `DOOM` folder on the card (`DOOM/DOOM.WAD`). Saves go in `DOOM/SAVEGAME`.
+- **Camera firmware must be exactly 1.0.1.** Other versions (including 1.1.0) won't work.
+- An SD card already made bootable for Magic Lantern.
+- Your own Game Boy games (`.GB` files) in a `GB` folder on the card. No games come with this.
+  - Original Game Boy games work. Games made for both the Game Boy and Game Boy Color run in
+    black and white. Colour-only games are refused.
+  - Cartridge types: none, MBC1, MBC2, MBC3 and MBC5 (most games).
+
+### Installing
+
+1. Build it (below), or use a ready-made `autoexec.bin` if one is offered.
+2. Copy `autoexec.bin` to the root of the card, and your games to `GB/` on the card.
+3. Put the card in the camera and turn it on. The list of games appears.
+
+If the camera ever freezes, take out the battery, then the card.
+
+### Controls
+
+| Camera button        | Game Boy   |
+|----------------------|------------|
+| D-pad                | D-pad      |
+| DISP                 | A          |
+| Touch the screen     | B          |
+| INFO                 | Start      |
+| MENU                 | Select     |
+
+In the list of games: up/down to choose, SET (or DISP) to play.
+
+The camera only tells when INFO and MENU are pressed, not how long they're held, so each press
+holds Start or Select for a moment (6 frames). Half-press and the * button can't be used: Canon
+turns the screen off for them.
+
+### Starting and quitting
+
+- The Game Boy starts when the camera turns on.
+- To skip it and use the camera normally, **tap** Trash repeatedly in the first few seconds.
+- **Hold DISP and tap Trash** to quit to the normal camera (the camera restarts, using a
+  temporary `NODOOM.FLG` file on the card to skip the Game Boy once).
+- In the normal camera, **hold DISP and tap Trash** to restart into the Game Boy.
+
+### Saves
+
+Games with a battery save write it next to the game as `.SAV` (e.g. `GB/TETRIS.SAV`),
+3 seconds after the game changes it, and again when you quit. The files are the usual
+size, so they should work in other emulators too.
+
+Games with a clock (like Pokémon Gold and Silver) start their clock at 1 January 2026 for now:
+reading the camera's clock froze the camera, so it's turned off until that's understood.
+
+### If something goes wrong
+
+`GBLOG.TXT` in the root of the card records each step of loading a game, and how fast it ran.
+
+### Speed
+
+On the camera, the test cartridge runs at the full 60 frames a second, with every frame shown:
+about 7 ms of emulation and 5.7 ms of drawing per frame, out of 16.7 ms. If a game is too slow,
+it automatically shows every other frame instead (the game itself keeps full speed).
 
 ### Building
 
-Tested on macOS (Apple silicon) with Homebrew's `gcc-arm-embedded`. Newer GCC versions need these extra flags:
+Tested on macOS (Apple silicon) with Homebrew's `gcc-arm-embedded`:
 
 ```
 cd platform/200D.101
 make clean && make CFLAG_USER="-fcommon -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types"
 ```
 
-Copy the resulting `platform/200D.101/autoexec.bin` to the root of the card.
+The result is `platform/200D.101/autoexec.bin`. Add `GAME=doom` to `make` to build Doom from
+this repo instead (do a `make clean` when switching between the two).
 
-### Controls
+### Testing on a computer
 
-| Camera button     | Doom action          |
-|-------------------|----------------------|
-| D-pad             | Move / turn          |
-| SET               | Fire                 |
-| INFO              | Use (open doors etc.); Y in menus and prompts |
-| Magnify           | Use (video mode only)|
-| Main dial         | Next weapon          |
-| DISP (hold)       | Strafe with left / right |
-| Q/Av              | Run on / off         |
-| Trash             | Map on / off         |
-| MENU              | Esc (menu)           |
-| Playback          | Enter                |
+`contrib/gb_test` has a homemade test cartridge and a way to run the Game Boy part on a Mac or
+Linux computer, with scripted button presses and screenshots:
 
-### Starting and quitting
+```
+cd contrib/gb_test
+mkdir -p card/GB out
+python3 make_test_rom.py card/GB/CAMTEST.GB
+cc -O2 -DGB_HOST_TEST -I ../../src/gb gb_mac.c -o gb_mac
+./gb_mac card out
+```
 
-- Doom launches automatically when the camera turns on.
-- To skip Doom and use the camera normally, **tap** Trash repeatedly in the first few seconds. Holding it doesn't work.
-- While playing, **hold DISP and tap Trash** to quit (in video mode, holding Magnify works too). The camera restarts into its normal screen, using a temporary `NODOOM.FLG` file on the card to skip Doom once.
-- Doom's own menu option, Quit Game, doesn't exit.
-- In normal camera mode, the same combo restarts the camera straight into Doom.
+The test cartridge shows a square for each button (filled while held), a count of A presses
+(kept in its save) and a frame counter.
 
-### Settings
+### How it fits together
 
-Volume, run, messages, screen size and detail are kept in `DOOM/SETTINGS.CFG` on the card. They're saved 3 seconds after the last change, and when you quit with the button combo. Delete the file to go back to the defaults.
+- `src/gb/gb_front.c`: the game list, emulation loop, picture, buttons and saves. No camera code.
+- `src/gb/gb_camera.c`: the camera side (buttons, screen, card, quitting), see `src/gb/gb_plat.h`.
+- `src/gb/peanut_gb.h`: Peanut-GB, unchanged.
+- `src/minimal-d678.c`: starts the Game Boy instead of Doom when built with `GAME=gb`.
 
-### Sound
+### Credits and licences
 
-- Sound effects come straight from the WAD and need no setup. Effects and music are mixed live, up to 8 effects at once, in mono.
+- [Peanut-GB](https://github.com/deltabeard/Peanut-GB) by Mahyar Koshkouei (MIT licence, in `src/gb/peanut_gb.h`).
+- [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper (public domain).
+- [turtiustrek](https://github.com/turtiustrek/magiclantern_doom): the 200D Doom port this builds on.
+- [kitor](https://github.com/kitor) and names_are_hard: display code.
+- [Magic Lantern](https://www.magiclantern.fm/) (GPL, see `COPYING`).
 
-- Works in photo mode with Live View off. In video mode the camera is already using audio, so Doom stays silent.
-- Each song is a WAV named after its lump, such as `DOOM/MUSIC/D_E1M1.WAV` on the card: 48 kHz, 16-bit, stereo, uncompressed PCM. If a song's file is missing, `DCIM/MUSIC/MUSIC_01.WAV` is used, if there is one.
-- [contrib/doom_music](contrib/doom_music) converts the music in your own WAD to WAVs like that (macOS and Linux).
-- Volume follows Doom's Sound Volume menu. Remove the WAVs to turn music off.
-- If the camera froze while music was starting, a `MUSIC.TRY` file stays on the card and the next start is silent. Delete it to try again. `MUSLOG.TXT` says why music was skipped.
-
-### Known limitations
-
-- Sound only works in photo mode with Live View off, and has only been tried on one camera.
-- The half-press shutter still focuses. Set the lens to MF to avoid that.
-- Don't press ISO while playing: it opens Canon's ISO setting behind Doom and can change the camera's ISO.
-- In photo mode, don't press Magnify or the button next to it while playing: they reach Canon's own functions.
-- Photo mode with Live View off measured about 14 fps, video mode about 8 fps (one short sample each).
-- No pause/resume: Doom uses a fixed memory block that isn't reserved from Canon's firmware, so it has to quit fully when you leave it.
-- If the camera freezes, take out the battery, then the card.
-
-
-Magic Lantern
-=============
-
-Magic Lantern (ML) is a software enhancement that offers increased
-functionality to the excellent Canon DSLR cameras.
-  
-It's an open framework, licensed under GPL, for developing extensions to the
-official firmware.
-
-Magic Lantern is not a *hack*, or a modified firmware, **it is an
-independent program that runs alongside Canon's own software**. 
-Each time you start your camera, Magic Lantern is loaded from your memory
-card. Our only modification was to enable the ability to run software
-from the memory card.
-
-ML is being developed by photo and video enthusiasts, adding
-functionality such as: HDR images and video, timelapse, motion
-detection, focus assist tools, manual audio controls much more.
-
-For more details on Magic Lantern please see [http://www.magiclantern.fm/](http://www.magiclantern.fm/)
+Game Boy is a trademark of Nintendo. This project isn't connected with Nintendo or Canon.
